@@ -1,3 +1,14 @@
+<p align="center"><img src="docs/banner.png" alt="Asena Relight" width="100%"></p>
+
+<p align="center">
+<a href="https://github.com/asenavfx/asena-relight/releases/latest"><img src="https://img.shields.io/github/v/release/asenavfx/asena-relight?style=for-the-badge&color=8b5cf6" alt="Latest release"></a>
+<a href="https://github.com/asenavfx/asena-relight/releases"><img src="https://img.shields.io/github/downloads/asenavfx/asena-relight/total?style=for-the-badge&color=d946ef" alt="Downloads"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-0ea5e9?style=for-the-badge" alt="GPL-3.0"></a>
+<a href="https://www.instagram.com/asenavfx/"><img src="https://img.shields.io/badge/Instagram-@asenavfx-e1306c?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram"></a>
+</p>
+
+<p align="center"><a href="https://github.com/asenavfx/asena-relight/releases/latest"><b>⬇ Download for Windows</b></a> · <a href="https://asenatools.com">asenatools.com</a> · <a href="https://www.instagram.com/asenavfx/">Instagram</a></p>
+
 # Asena Relight
 
 Footage in, 8 VFX passes out (source, alpha, depth, normal, base color, roughness, specular, metallic), then relight it in the Asena Relight app, Blender, or After Effects. Everything runs locally; nothing is uploaded.
@@ -7,6 +18,14 @@ Models (both open licence, both run on CPU or any GPU via DirectML):
 - Auto background: U²-Net-p, 4 MB (Apache-2.0)
 
 Every other pass, and the Roto-style brush, is plain code.
+
+<p align="center"><img src="docs/demo.jpg" alt="Footage, AI depth and AI normals" width="100%"></p>
+
+**One clip in, eight passes out**, ready to relight in the app, Blender or After Effects:
+
+<p align="center"><img src="docs/passes.jpg" alt="The 8 passes: source, alpha, depth, normal, base color, roughness, specular, metallic" width="100%"></p>
+
+<p align="center"><img src="docs/analysing.jpg" alt="Asena Relight analysing a clip on the GPU" width="70%"><br><sub>Everything runs on your own GPU. Nothing is uploaded.</sub></p>
 
 Free and open source (GPL-3.0). Made by [Asenavfx](https://www.instagram.com/asenavfx/) · [asenatools.com](https://asenatools.com)
 
