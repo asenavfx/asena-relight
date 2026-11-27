@@ -1,7 +1,7 @@
 {
   "name": "asena-relight",
   "productName": "Asena Relight",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Asena Relight: generate VFX passes from footage and relight it",
   "author": "Asena",
   "license": "GPL-3.0-or-later",
