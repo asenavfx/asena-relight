@@ -19,13 +19,15 @@ Models (both open licence, both run on CPU or any GPU via DirectML):
 
 Every other pass, and the Roto-style brush, is plain code.
 
-<p align="center"><img src="docs/demo.jpg" alt="Footage, AI depth and AI normals" width="100%"></p>
+<p align="center"><img src="docs/before-after.png" alt="A black-and-white beach photo, then relit with magenta and cyan lights" width="100%"><br><sub>Left: the original photo. Right: relit in Asena Relight with two hand-placed lights.</sub></p>
 
-**One clip in, eight passes out**, ready to relight in the app, Blender or After Effects:
+<p align="center"><img src="docs/looks.gif" alt="The same shot cycling through Sunset, Teal and Orange, Neon Night and Moonlight lighting" width="70%"><br><sub>One shot, four lighting setups. Same renderer as the app and the After Effects effect.</sub></p>
+
+**One clip in, eight passes out**, ready to relight in the app, Blender or After Effects. Everything runs on your own GPU; nothing is uploaded.
 
 <p align="center"><img src="docs/passes.jpg" alt="The 8 passes: source, alpha, depth, normal, base color, roughness, specular, metallic" width="100%"></p>
 
-<p align="center"><img src="docs/analysing.jpg" alt="Asena Relight analysing a clip on the GPU" width="70%"><br><sub>Everything runs on your own GPU. Nothing is uploaded.</sub></p>
+<sub>Example photo: Freepik / Magnific.</sub>
 
 Free and open source (GPL-3.0). Made by [Asenavfx](https://www.instagram.com/asenavfx/) · [asenatools.com](https://asenatools.com)
 
