@@ -60,9 +60,10 @@ function restore(json) {
   if (TL) TL.clearSelection();
   refreshAll();
 }
-function undo() { if (!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); syncUndo(); status('Undo', 'ok'); }
-function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); syncUndo(); status('Redo', 'ok'); }
-function syncUndo() { $('btnUndo').disabled = !undoStack.length; $('btnRedo').disabled = !redoStack.length; }
+// In After Effects the panel edits AE's effect, so undo/redo must be AE's own (Edit > Undo), never this app's stack.
+function undo() { if (IS_AE) return aeUndo(false); if (!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); syncUndo(); status('Undo', 'ok'); }
+function redo() { if (IS_AE) return aeUndo(true); if (!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); syncUndo(); status('Redo', 'ok'); }
+function syncUndo() { $('btnUndo').disabled = !IS_AE && !undoStack.length; $('btnRedo').disabled = !IS_AE && !redoStack.length; }
 $('btnUndo').onclick = undo; $('btnRedo').onclick = redo;
 
 // ------------------------------------------------------------------ properties + animation
@@ -1181,6 +1182,8 @@ function rgbHex(c) { return '#' + c.slice(0, 3).map(v => Math.round(clamp(v, 0, 
 const LINKS = path.join(process.env.APPDATA || HERE, 'ASENA', 'links');
 
 async function aeLoadFx() { // loaded by the panel so it does not depend on $.fileName in the host script
+  // a panel reload must never leave an undo group open from before (it would swallow the next undo steps)
+  await host.jsx("try { if ($.global.PG_GROUP_OPEN) app.endUndoGroup(); } catch (e) {}");
   await host.jsx(`$.evalFile(${JSON.stringify(path.join(HERE, '..', 'ae', 'effect.jsx').replace(/\\/g, '/'))})`);
 }
 
@@ -1197,6 +1200,8 @@ async function aeState() {
   try {
     const st = JSON.parse(await host.jsx(`pg_fxState(${S.aeLayer ? S.aeLayer.compId : 0}, ${S.aeLayer ? S.aeLayer.layerId : 0})`));
     if (!st.ok) throw new Error(st.error);
+    // the layer moved (precomposed, cut to another comp) or its comp is gone: follow the active comp from now on
+    if (!st.fx && FX.state && FX.state.fx && S.aeLayer && S.aeLayer.compId) { S.aeLayer.compId = 0; S.aeLayer.layerId = 0; }
     if (rev !== FX.rev || fxBusyUI()) { FX.busy = false; return; } // an edit happened meanwhile: this reply is stale
     const rebuild = fxShape(st) !== fxShape(FX.state);
     if (FX.state && !rebuild) Object.assign(FX.state, st); else FX.state = st; // same object: built controls read live values
@@ -1205,8 +1210,11 @@ async function aeState() {
       if (st.link !== FX.link) { FX.link = st.link; await aeOpenLink(st.link); }
       if (!st.lights[FX.sel] || !st.lights[FX.sel].ON) FX.sel = Math.max(0, st.lights.findIndex(l => l.ON));
     }
+    // Keep Original Look follows the effect: an undo (or an edit in Effect Controls) that changes a look value unlocks it
+    const unlock = FX.lockLook && st.fx && !LOOK_NEUTRAL.every(([id, v]) => Math.abs(FX.state.look[id] - v) < 1e-4);
+    if (unlock) FX.lockLook = false;
     if (S.tab === 'live') {
-      if (rebuild) refreshInspector();
+      if (rebuild || unlock) refreshInspector();
       else { refreshFields(); if (FX.padDraw) FX.padDraw(); } // values only: update in place, no rebuild
     }
   } catch (e) { status(e.message, 'err'); }
@@ -1219,6 +1227,7 @@ async function aeOpenLink(id) {
   try {
     const t = fs.readFileSync(path.join(LINKS, Math.round(id) + '.txt'), 'utf8');
     const dir = (t.match(/^dir=(.*)$/m) || [])[1];
+    FX.offset = parseFloat((t.match(/^offset=(.*)$/m) || [])[1]) || 0; // so re-applying (Rebuild Matte) keeps the trim
     if (dir && fs.existsSync(path.join(dir, 'manifest.json')) && S.dir !== path.normalize(dir)) await openPasses(path.normalize(dir));
   } catch (e) { /* no link yet */ }
 }
@@ -1253,6 +1262,7 @@ async function fxPump() {
     const job = FX.q[0]; job.sent = true;
     try {
       const code = job.op === "begin" ? `pg_fxBegin(${JSON.stringify(job.name)})` : job.op === "end" ? "pg_fxEnd()"
+        : job.op === "undo" ? `pg_aeUndo(${!!job.redo})`
         : `pg_fxSet(${S.aeLayer.compId}, ${S.aeLayer.layerId}, ${JSON.stringify(JSON.stringify({ values: [...job.values.entries()], undo: job.undo }))})`;
       const r = JSON.parse(await host.jsx(code));
       if (!r.ok) status(r.error, "err");
@@ -1260,8 +1270,16 @@ async function fxPump() {
     FX.q.shift();
   }
   FX.sending = false;
+  if (FX.resync) { FX.resync = false; FX.rev = (FX.rev || 0) + 1; aeState(); } // after an undo: show what AE now has
 }
 // A drag (or a scrub) is ONE undo step in AE: an undo group opens on start and closes after its last value.
+// Undo / redo in AE, queued behind any edit still on its way (so it undoes the latest one), then a fresh read.
+function aeUndo(isRedo) {
+  if (FX.editing) fxDrag(false);
+  FX.q.push({ op: "undo", redo: isRedo }); FX.resync = true;
+  status(isRedo ? "Redo" : "Undo", "ok");
+  fxPump();
+}
 function fxDrag(on, name) {
   if (FX.editing === on) return;
   FX.editing = on;
@@ -1274,7 +1292,8 @@ async function aeGenerate() {
   const info = JSON.parse(await host.jsx('pg_selectedLayer()'));
   if (!info.ok) throw new Error(info.error);
   await aeLoadFx();
-  const work = path.join(info.projectDir, 'ASENA', info.safeName);
+  // one folder per comp + layer: two layers with the same name must never share (and overwrite) passes
+  const work = path.join(info.projectDir, 'ASENA', `${info.safeName}_${info.compId}_${info.layerId}`);
   fs.mkdirSync(work, { recursive: true });
   setBusy(true); jobShow('Rendering layer');
   const rendered = JSON.parse(await host.jsx(`pg_renderLayerSpace(${JSON.stringify(path.join(work, info.safeName + '.mov'))})`));

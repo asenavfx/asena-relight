@@ -37,6 +37,16 @@ $feed = [ordered]@{ version = $Version; date = (Get-Date).ToString("yyyy-MM-dd")
 [IO.File]::WriteAllText((Join-Path $site "ae/latest.json"), ($feed | ConvertTo-Json), $utf8)
 Copy-Item $aeExe (Join-Path $site "AsenaRelight-AE-Setup.exe")
 
+# 2b. Blender add-on: just the package source (no __pycache__), installable via Preferences > Add-ons > Install
+$bl = Join-Path $env:TEMP 'asena-blender'
+if (Test-Path $bl) { Remove-Item $bl -Recurse -Force }
+New-Item -ItemType Directory (Join-Path $bl 'asena_relight') | Out-Null
+Copy-Item (Join-Path $root 'blender\asena_relight\__init__.py') (Join-Path $bl 'asena_relight')
+$blZip = Join-Path $site 'asena_relight_blender.zip'
+& (Join-Path $env:SystemRoot 'System32\tar.exe') -a -c -f $blZip -C $bl asena_relight
+if ($LASTEXITCODE) { throw 'blender zip failed' }
+Copy-Item $blZip (Join-Path $dist 'asena_relight_blender.zip') -Force
+
 # 3. desktop app: installer + electron-updater feed (latest.yml)
 Push-Location (Join-Path $root 'app')
 & npx electron-builder --win nsis --publish never

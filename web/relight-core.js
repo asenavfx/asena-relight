@@ -40,7 +40,10 @@
       vec2 uv = vec2(q.x / aspect, q.y);
       if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
       float h = dep(uv) * depthScale * texture(tAlpha, uv).r;
-      if (h > q.z + 0.004) vis = min(vis, 1.0 - clamp((h - q.z) * 40.0, 0.0, 1.0) * 0.85);
+      // contact shadows: only small gaps (creases, a limb against the body). A big depth gap (subject in front of the sky)
+      // must not throw the subject's silhouette onto the background
+      float gap = h - q.z, reach = 1.0 - smoothstep(depthScale * 0.06, depthScale * 0.2, h - P.z); // measured from the receiving surface: no banding along the ray
+      if (gap > 0.004) vis = min(vis, 1.0 - clamp(gap * 40.0, 0.0, 1.0) * 0.85 * reach);
     }
     return vis;
   }

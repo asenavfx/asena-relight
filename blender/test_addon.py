@@ -60,4 +60,30 @@ render("lit_keeplook")
 # 3) same light, PBR mode (Beeble-style)
 plane.asena.keep_look = False
 render("lit_pbr")
+# 4) looks: each replaces the previous look's lights; a light the user added stays
+plane.asena.keep_look = True
+bpy.context.view_layer.objects.active = plane
+user_light = light.name
+for look in ("THREE_POINT", "RIM", "GOLDEN", "NEON", "MOON", "OVERHEAD"):
+    assert bpy.ops.asena.apply_look(look=look) == {"FINISHED"}, look
+    tagged = [o.name for o in sc.objects if o.get("asena_look")]
+    assert all(sc.objects[n]["asena_look"] == look for n in tagged), (look, tagged)
+    assert user_light in sc.objects, "a look removed the user's own light"
+    if look in ("NEON", "OVERHEAD"):
+        render(f"look_{look.lower()}")
+print("LOOKS_OK", len([o for o in sc.objects if o.type == "LIGHT"]), "lights after the last look")
+
+# 5) pass viewer: depth shows flat greyscale, Lit restores the shading
+plane.asena.pass_view = "depth"
+p = render("view_depth")
+im = bpy.data.images.load(p)
+px = np.array(im.pixels[:]).reshape(im.size[1], im.size[0], 4)
+vis = px[..., 3] > 0.5
+assert float(np.abs(px[..., 0] - px[..., 1])[vis].mean()) < 0.01, "depth view should be greyscale"
+plane.asena.pass_view = "LIT"
+assert plane.active_material.node_tree.nodes["PG_Alpha"].outputs[0].links, "Lit view not restored"
+
+# 6) delete a light through the panel operator
+assert bpy.ops.asena.light_op(name=user_light, op="DELETE") == {"FINISHED"}
+assert user_light not in sc.objects
 print("PASSGEN_BLENDER_OK")

@@ -60,6 +60,7 @@ function pg_renderLayerSpace(outPath) {
       try { while (p.numKeys > 0) p.removeKey(1); if (p.expressionEnabled) p.expression = ''; } catch (e1) {}
     }
     var ap = c.transform.anchorPoint.value;
+    try { c.transform.position.dimensionsSeparated = false; } catch (e5) {} // "Separate Dimensions" layers
     c.transform.position.setValue([ap[0], ap[1]]);
     c.transform.scale.setValue([100, 100]);
     c.transform.rotation.setValue(0);
@@ -147,13 +148,20 @@ function pg_fxSet(compId, layerId, json) {
     if (!L) return pg_err('No ASENA Relight effect in this composition. Use Relight Selected Layer first.');
     var o = eval('(' + json + ')'), fx = pg_effectOf(L), t = comp.time;
     if (!PG_GROUP_OPEN) { app.beginUndoGroup(o.undo || 'ASENA: Edit'); own = true; }
-    for (var i = 0; i < o.values.length; i++) pg_setParam(fx, o.values[i][0], o.values[i][1], t);
+    var failed = []; // one value that cannot be set (locked by an expression, ...) must not stop the rest of a look
+    for (var i = 0; i < o.values.length; i++) { try { pg_setParam(fx, o.values[i][0], o.values[i][1], t); } catch (e3) { failed.push(o.values[i][0]); } }
     if (own) app.endUndoGroup();
-    return pg_str({ ok: true });
+    return pg_str(failed.length ? { ok: false, error: failed.length + " value(s) could not be set (they may have expressions). The rest were applied." } : { ok: true });
   } catch (e) { if (own) try { app.endUndoGroup(); } catch (e2) {} return pg_err(e); }
 }
 function pg_fxBegin(name) { if (PG_GROUP_OPEN) app.endUndoGroup(); app.beginUndoGroup(name); PG_GROUP_OPEN = true; return pg_str({ ok: true }); }
 function pg_fxEnd() { if (PG_GROUP_OPEN) { PG_GROUP_OPEN = false; app.endUndoGroup(); } return pg_str({ ok: true }); }
+// Edit > Undo / Redo, exactly as if the user pressed Ctrl+Z in After Effects (the panel has the keyboard focus).
+var PG_CMD_UNDO = 16, PG_CMD_REDO = 2035;
+function pg_aeUndo(redo) {
+  try { pg_fxEnd(); app.executeCommand(redo ? PG_CMD_REDO : PG_CMD_UNDO); return pg_str({ ok: true }); }
+  catch (e) { return pg_err(e); }
+}
 
 // Add a keyframe (or remove the one at the current time) on a light value.
 function pg_fxKey(compId, layerId, id) {

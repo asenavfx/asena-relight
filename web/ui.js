@@ -90,9 +90,11 @@
       if (t) tipTimer = setTimeout(() => showTip(t), 420);
     });
     document.addEventListener('pointerdown', hideTip, true);
-    document.addEventListener('focusin', e => { if (e.target.dataset && e.target.dataset.tip && e.target.matches(':focus-visible')) showTip(e.target); });
+    document.addEventListener('focusin', e => { if (e.target.dataset && e.target.dataset.tip && focusVisible(e.target)) showTip(e.target); });
     document.addEventListener('focusout', e => { if (e.target === tipFor) hideTip(); }); // unrelated focus changes must not cancel a hover tip
   }
+  // :focus-visible only exists from Chromium 86; the After Effects panel runs Chromium 74
+  function focusVisible(el) { try { return el.matches(':focus-visible'); } catch (e) { return false; } }
   function showTip(t) {
     const parts = t.dataset.tip.split('|');
     tipEl.innerHTML = `<div class="tip-head"><b>${esc(parts[0])}</b>${parts[1] ? `<span class="tip-keys">${kbd(parts[1])}</span>` : ''}</div>${parts[2] ? `<p>${esc(parts[2])}</p>` : ''}`;
@@ -145,8 +147,10 @@
   function closePicker(silent) { // silent: replaced by another picker, so the owner must not rebuild its DOM yet
     if (!picker) return;
     const p = picker; picker = null;
+    if (p.end) p.end(); // never leave an edit (an After Effects undo group) open behind a closed picker
     p.el.remove(); document.removeEventListener('pointerdown', p.outside, true); document.removeEventListener('keydown', p.esc, true);
-    if (!silent && p.onClose) p.onClose();
+    // after this event finishes: an outside click must still reach the control it landed on before the owner rebuilds
+    if (!silent && p.onClose) requestAnimationFrame(p.onClose);
   }
   // o = { get(): hex, set(hex), onStart, onEnd, title }
   function openPicker(anchor, o) {
@@ -190,6 +194,8 @@
       target.addEventListener('pointerdown', e => { target.setPointerCapture(e.pointerId); start(); fn(e); });
       target.addEventListener('pointermove', e => { if (e.buttons & 1) fn(e); });
       target.addEventListener('pointerup', end);
+      target.addEventListener('pointercancel', end);
+      target.addEventListener('lostpointercapture', end);
     }
     drag(wheel, e => {
       const r = wheel.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = r.top + r.height / 2 - e.clientY;
@@ -220,7 +226,7 @@
     if (x === ar.left) y = ar.bottom + 8;
     el.style.left = clamp(x, 8, innerWidth - pr.width - 8) + 'px';
     el.style.top = clamp(y, 8, innerHeight - pr.height - 8) + 'px';
-    picker = { el, onClose: o.onClose, outside: e => { if (!el.contains(e.target) && !anchor.contains(e.target)) closePicker(); }, esc: e => { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); } } };
+    picker = { el, end, onClose: o.onClose, outside: e => { if (!el.contains(e.target) && !anchor.contains(e.target)) closePicker(); }, esc: e => { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); } } };
     setTimeout(() => { document.addEventListener('pointerdown', picker.outside, true); document.addEventListener('keydown', picker.esc, true); });
     render();
   }

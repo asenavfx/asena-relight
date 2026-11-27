@@ -7,7 +7,11 @@ $out = Join-Path $root 'test\ae_fx'; New-Item -ItemType Directory -Force $out | 
 Get-ChildItem $out -File | Remove-Item
 node (Join-Path $root 'native\test\looks.js') (Join-Path $root 'native\test\ref') (Join-Path $out 'looks.json')
 $ae = 'C:\Program Files\Adobe\Adobe After Effects 2026\Support Files\AfterFX.exe'
-$p = Start-Process $ae -ArgumentList @('-noui', '-r', "`"$root\ae\test\fx_test.jsx`"") -PassThru
+# AE 26.3 ignores "-r <file>" here; "-s <code>" works. Start AE first, then hand it the script.
+$p = Start-Process $ae -PassThru
+for ($t = 0; -not $p.MainWindowTitle -and $t -lt 120; $t += 2) { Start-Sleep 2; $p.Refresh() }
+$js = ($root -replace '\\', '/') + '/ae/test/fx_test.jsx'
+Start-Process $ae -ArgumentList @('-s', "`"`$.evalFile('$js')`"") | Out-Null
 if (-not $p.WaitForExit(600000)) { $p.Kill(); throw 'After Effects did not finish within 10 minutes' }
 Get-Content (Join-Path $out 'fx_test.log')
 node (Join-Path $root 'native\test\compare-ae.js') (Join-Path $root 'native\test\ref') $out

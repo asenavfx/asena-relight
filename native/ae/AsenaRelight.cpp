@@ -24,6 +24,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
+#include <regex>
+#include <filesystem>
 
 #define MAJOR_VERSION 1
 #define MINOR_VERSION 0
@@ -126,7 +128,7 @@ static bool readLink(long id, Link& L) {
     size_t eq = s.find('='); if (eq == std::string::npos) continue;
     std::string k = s.substr(0, eq), v = s.substr(eq + 1);
     if (k == "dir") L.dir = v; else if (k == "fps") L.fps = atof(v.c_str()); else if (k == "frames") L.frames = atoi(v.c_str());
-    else if (k == "offset") L.offset = atof(v.c_str()); else L.pass[k] = v;
+    else if (k == "offset") L.offset = atof(v.c_str()); else if (std::regex_match(v, std::regex("[^%]*%0[1-9]d[^%]*"))) L.pass[k] = v; // exactly one %0Nd: used as a format string
   }
   fclose(f);
   return !L.dir.empty() && L.frames > 0 && L.fps > 0;
@@ -153,7 +155,10 @@ static void resample(const Img& s, int w, int h, std::vector<float>& out) {
 }
 
 static std::shared_ptr<Img> loadPass(const std::string& file, int ch, int w, int h) {
-  const std::string key = file + "#" + std::to_string(ch) + "#" + std::to_string(w) + "x" + std::to_string(h);
+  // the file date is part of the key: a rebuilt matte or regenerated pass (same file name) is read again
+  std::error_code ec;
+  const auto stamp = std::filesystem::last_write_time(std::filesystem::u8path(file), ec).time_since_epoch().count();
+  const std::string key = file + "#" + std::to_string(ch) + "#" + std::to_string(w) + "x" + std::to_string(h) + "#" + std::to_string(stamp);
   {
     std::lock_guard<std::mutex> g(g_cacheLock);
     for (auto it = g_cache.begin(); it != g_cache.end(); ++it)

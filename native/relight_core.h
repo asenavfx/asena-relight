@@ -155,7 +155,9 @@ inline void render(const Passes& P, const Global& G, const LightGPU* L, int n, f
           float qu = q[0] / aspect, qv = q[1];
           if (qu < 0 || qu > 1 || qv < 0 || qv > 1) break;
           float hh = s2prod(P.dep, P.alpha, P, qu, qv) * G.depth;
-          if (hh > q[2] + 0.004f) { sh = std::min(sh, 1 - clampf((hh - q[2]) * 40, 0, 1) * 0.85f); if (sh <= 0.15f) break; }
+          // contact shadows only for small gaps: a subject far in front of the background must not shadow it (same as the app)
+          const float gap = hh - q[2], reach = 1 - smoothstep(G.depth * 0.06f, G.depth * 0.2f, hh - Pp[2]); // from the receiving surface: no banding
+          if (gap > 0.004f) { sh = std::min(sh, 1 - clampf(gap * 40, 0, 1) * 0.85f * reach); if (sh <= 0.15f) break; }
         }
       }
       float c[3] = {l.col[0] * att * sh, l.col[1] * att * sh, l.col[2] * att * sh};

@@ -5,11 +5,14 @@ Unicode true
 ; test builds (/DTESTROOT=<dir>) install into a fake tree without admin rights
 !ifdef TESTROOT
   !define PF "${TESTROOT}\pf"
-  !define EXTROOT "${TESTROOT}\appdata\Adobe\CEP\extensions"
+  !define EXTROOT "${TESTROOT}\commonfiles\Adobe\CEP\extensions"
+  !define OLDEXT "${TESTROOT}\appdata\Adobe\CEP\extensions"
   !define REGROOT HKCU
 !else
   !define PF "$PROGRAMFILES64"
-  !define EXTROOT "$APPDATA\Adobe\CEP\extensions"
+  ; all users: AE loads it for whoever signs in, even when Windows elevated the installer with another admin account
+  !define EXTROOT "$COMMONFILES32\Adobe\CEP\extensions"
+  !define OLDEXT "$APPDATA\Adobe\CEP\extensions" ; where versions up to 0.1.1 put it (per user)
   !define REGROOT HKLM
 !endif
 !include "MUI2.nsh"
@@ -47,6 +50,18 @@ VIAddVersionKey "LegalCopyright" "ASENA"
 !insertmacro MUI_LANGUAGE "English"
 
 Var Count
+
+; remove an extension folder; a developer link is removed itself, never what it points to
+!macro RemoveExt dir
+  ${If} ${FileExists} "${dir}\*.*"
+    ${GetFileAttributes} "${dir}" "REPARSE_POINT" $R4
+    ${If} $R4 == 1
+      RMDir "${dir}"
+    ${Else}
+      RMDir /r "${dir}"
+    ${EndIf}
+  ${EndIf}
+!macroend
 ; test builds write a trace to TESTROOT\trace.txt
 !macro T msg
   !ifdef TESTROOT
@@ -147,17 +162,11 @@ Section "Install"
     Abort "No After Effects found."
   ${EndIf}
 
-  ; panel: the signed extension, for the signed-in Windows user
+  ; panel: the signed extension, for all users; an older per-user copy would shadow it, so it goes
   SetShellVarContext current
+  !insertmacro RemoveExt "${OLDEXT}\${EXT_ID}"
+  !insertmacro RemoveExt "${EXTROOT}\${EXT_ID}"
   StrCpy $R3 "${EXTROOT}\${EXT_ID}"
-  ${If} ${FileExists} "$R3\*.*"
-    ${GetFileAttributes} "$R3" "REPARSE_POINT" $R4
-    ${If} $R4 == 1
-      RMDir "$R3" ; a developer link: remove the link itself, never what it points to
-    ${Else}
-      RMDir /r "$R3"
-    ${EndIf}
-  ${EndIf}
   SetOutPath "$R3"
   File /r "${STAGE}\*.*"
   DetailPrint "Panel installed"
@@ -186,12 +195,8 @@ Section "Uninstall"
   ${Loop}
   FindClose $R0
   SetShellVarContext current
-  ${GetFileAttributes} "${EXTROOT}\${EXT_ID}" "REPARSE_POINT" $R4
-  ${If} $R4 == 1
-    RMDir "${EXTROOT}\${EXT_ID}"
-  ${Else}
-    RMDir /r "${EXTROOT}\${EXT_ID}"
-  ${EndIf}
+  !insertmacro RemoveExt "${EXTROOT}\${EXT_ID}"
+  !insertmacro RemoveExt "${OLDEXT}\${EXT_ID}"
   DeleteRegKey ${REGROOT} "${UNINST_KEY}"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

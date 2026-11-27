@@ -221,6 +221,17 @@ function aeMockTest(win, out, passes) {
       if (ks.filter(c => c === 'pg_fxBegin').length !== ks.filter(c => c === 'pg_fxEnd()').length || !ks.length) throw new Error('arrow keys left an edit open: ' + ks.join(' '));
       console.log('ok - arrow keys on a slider close every edit they open');
 
+      // Ctrl+Z / Ctrl+Shift+Z in the panel = After Effects' own Undo / Redo, after pending edits, then a fresh read
+      await js(`window.__aeCalls.length = 0; document.body.focus();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey: true, bubbles: true }));
+        document.getElementById('btnUndo').click()`); await wait(1200);
+      const uc = (await calls()).filter(c => /^pg_(aeUndo|fxState)/.test(c)).map(c => c.slice(0, 16));
+      const undos = uc.filter(c => c.indexOf('pg_aeUndo') === 0);
+      if (undos.join() !== 'pg_aeUndo(false),pg_aeUndo(true),pg_aeUndo(false)') throw new Error('undo keys/buttons not sent to AE: ' + uc.join(' '));
+      if (uc.lastIndexOf('pg_fxState(1, 5)') < uc.lastIndexOf(undos[2])) throw new Error('no fresh read after undo: ' + uc.join(' '));
+      console.log("ok - Ctrl+Z, Ctrl+Shift+Z and the undo button run After Effects' own Undo / Redo, then re-read the effect");
+
       // passes: right-click menu, MP4 of one pass, ZIP of all
       const row = await center('.group .ol-row[data-tip^="Depth"]');
       await js(`document.querySelector('.group .ol-row[data-tip^="Depth"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: ${row[0]}, clientY: ${row[1]} }))`); await wait(300);
