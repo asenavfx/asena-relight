@@ -1,0 +1,17 @@
+node_modules/
+dist/
+sdk/
+test/*.zip
+test/shots*/
+tools/zxpsign/
+native/ae/build/
+native/test/ref/
+native/test/*.exe
+app/.rnd
+__pycache__/
+*.p12
+*.pem
+*cert-password*
+*.onnx
+# generated footage/renders (~750MB), keep on disk only
+/test/

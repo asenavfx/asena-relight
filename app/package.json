@@ -1,0 +1,73 @@
+{
+  "name": "asena-relight",
+  "productName": "Asena Relight",
+  "version": "0.1.0",
+  "description": "Asena Relight: generate VFX passes from footage and relight it",
+  "author": "Asena",
+  "license": "GPL-3.0-or-later",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.3.9"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.asena.relight",
+    "productName": "Asena Relight",
+    "artifactName": "AsenaRelight-Setup-${version}.${ext}",
+    "directories": {
+      "output": "../dist/app"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "!test/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../web",
+        "to": "web",
+        "filter": [
+          "**/*",
+          "!test/**"
+        ]
+      },
+      {
+        "from": "../engine",
+        "to": "engine",
+        "filter": [
+          "**/*",
+          "!test/**",
+          "!**/darwin/**",
+          "!**/linux/**",
+          "!**/*.md",
+          "!**/*.map",
+          "!**/*.d.ts"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://asenatools.com/relight/app/"
+      }
+    ],
+    "electronDist": "node_modules/electron/dist"
+  }
+}
